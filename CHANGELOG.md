@@ -5,6 +5,19 @@ All notable changes to **Lanes** are documented here. Newest first.
 Fork of the original [Multirun](https://github.com/rkhmelyuk/multirun) by Ruslan Khmeliuk.
 Uninstall the original plugin before installing this one.
 
+## [1.0.15] — `$ProjectFileDir$` survives a Rerun
+- **Fixes `$ProjectFileDir$` in an application's VM options expanding to an empty string** when
+  the application is rerun from the Run tool window (also on restart-on-crash, memory-limit restart
+  and relaunch from the Lanes Monitor). A VM option like
+  `-Xbootclasspath/a:$ProjectFileDir$/resources` became `-Xbootclasspath/a:/resources` and the app
+  failed to start. Reported as [IJPL-263432](https://youtrack.jetbrains.com/issue/IJPL-263432),
+  inherited from Multirun.
+- Cause: each application in a group was started without a data context. The first launch only
+  worked by borrowing the context of the click that started the group; a Rerun reuses the
+  application's own environment, which had none, and the IDE expands VM-option macros against that
+  context only. Applications now carry the group's launch context plus the project and its folder,
+  like the IDE's own Compound configuration.
+
 ## [1.0.14] — One process scan for every sampler, and a column-visibility fix
 - The monitor, the status bar widget and the memory/CPU watcher run on different schedules (2s, 5s
   and 10s) and each scanned the machine's process table on its own. They now **share one scan**

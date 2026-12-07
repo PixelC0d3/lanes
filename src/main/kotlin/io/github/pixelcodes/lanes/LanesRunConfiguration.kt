@@ -507,7 +507,8 @@ class LanesRunConfiguration(project: Project, factory: ConfigurationFactory, nam
                                    getAppEnvFiles(),
                                    restartRunning, restartOnCrash, memAlertThreshold, memLimitRestart,
                                    cpuAlertThreshold,
-                                   getProject(), getName(), rootGroupName, rootEnvFilePath)
+                                   getProject(), getName(), rootGroupName, rootEnvFilePath,
+                                   executionEnvironment.dataContext)
     }
 
     /**

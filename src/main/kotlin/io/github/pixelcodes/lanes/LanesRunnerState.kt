@@ -28,11 +28,16 @@ import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.text.StringUtil
@@ -67,6 +72,11 @@ class LanesRunnerState(
     private val rootGroupName: String? = null,
     /** When this group runs nested, the top-level group's env profile path; null when top-level. */
     private val rootEnvFilePath: String? = null,
+    /**
+     * The data context the group itself was launched with (null when there is none, e.g. a
+     * relaunch from the Lanes Monitor). Handed down to every child - see [childDataContext].
+     */
+    private val parentDataContext: DataContext? = null,
 ) : RunProfileState {
 
     private val envData: EnvironmentVariablesData = envData ?: EnvironmentVariablesData.DEFAULT
@@ -470,6 +480,7 @@ class LanesRunnerState(
             // the deprecated ProgramRunner.execute(environment, callback)
             val executionEnvironment = ExecutionEnvironmentBuilder(project, executor)
                 .runnerAndSettings(runner, configuration)
+                .dataContext(childDataContext(parentDataContext, project))
                 .build(lanesCallback)
             environmentRef.set(executionEnvironment)
             ApplicationManager.getApplication().invokeLater {
@@ -548,6 +559,30 @@ class LanesRunnerState(
 
         /** Max automatic relaunches of a crashed app per run session (docker restart: on-failure). */
         private const val MAX_CRASH_RESTARTS = 3
+
+        /**
+         * The data context a child configuration is started with (IJPL-263432).
+         *
+         * Run-time macros in a child's VM options - `$ProjectFileDir$` above all - are expanded
+         * against the data context of the child's [ExecutionEnvironment] and nothing else: there is
+         * no fallback to the project for VM options. A child built without one only worked on the
+         * first launch, by borrowing the context of the click that started the group; a Rerun from
+         * the Run tool window copies the child's own environment, found no context and expanded
+         * `$ProjectFileDir$` to an empty string. The platform's Compound configuration does not have
+         * the bug because it hands its context down, which is what this does too.
+         *
+         * The parent's context is kept (so `$FilePath$` and friends resolve to what was selected at
+         * launch, as with Compound), with the project and its directory pinned on top so the macro
+         * resolves even when there is no parent context at all (a relaunch from the Lanes Monitor).
+         * The environment snapshots the context, so it is still there on Rerun and restart.
+         */
+        @JvmStatic
+        fun childDataContext(parent: DataContext?, project: Project): DataContext =
+            SimpleDataContext.builder()
+                .setParent(parent)
+                .add(CommonDataKeys.PROJECT, project)
+                .add(PlatformCoreDataKeys.PROJECT_FILE_DIRECTORY, project.guessProjectDir())
+                .build()
 
         private fun waitForTermination(handlers: List<ProcessHandler>) {
             val deadline = System.currentTimeMillis() + RESTART_TERMINATION_TIMEOUT_MS
