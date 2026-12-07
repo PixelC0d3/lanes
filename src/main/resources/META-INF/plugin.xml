@@ -67,6 +67,15 @@
 
     <change-notes>
         <![CDATA[
+        <p><strong>1.0.15</strong>:</p>
+        <ul>
+            <li>Fixes <code>$ProjectFileDir$</code> (and other run-time macros) in an application's VM
+                options expanding to an empty string when that application is rerun from the Run
+                tool window, restarted after a crash or relaunched from the Lanes Monitor
+                (<a href="https://youtrack.jetbrains.com/issue/IJPL-263432">IJPL-263432</a>, inherited
+                from Multirun). Applications now get the group's launch context, as with the IDE's
+                own Compound configuration.</li>
+        </ul>
         <p><strong>1.0.14</strong>:</p>
         <ul>
             <li>The monitor, the status bar widget and the memory/CPU watcher no longer scan the
